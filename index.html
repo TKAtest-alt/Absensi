@@ -24,30 +24,226 @@
     header p { margin: 4px 0 0; font-size: 13px; color: var(--muted); }
     .sync-badge {
       font-size: 12px; padding: 4px 10px; border-radius: 99px;
-      background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; font-weight: 500;
+      background: #ecfdf5; color: #047857; border: 1px solid
+<script>
+  const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwC7GriGukfYReHH5mJsx1ez1EkQw3EX47ABfENfi3sMxM4qn89qL_Z9LVV3NhHKW2X/exec";
+
+  const STUDENTS = [
+    "Arga Dino Pratama", "Arvan Farikh Permana", "Daniel Desta Suseno",
+    "Fakhry Ahmad Abqory", "Fathul Jinan Romadhoni", "Faza Nur Hadi",
+    "Gilang Syahwalidin", "Hafiz Hamizan", "M. Aditya Firmansyah",
+    "M. Azka Fazaka", "M. Fadli Subastiar", "M. Fahman Al Gaeza",
+    "M. Fatir Ardiansyah", "M. Priya Zulianto", "Mahesya Erzaldin Ramadhan",
+    "Moh. Wildan Muzaqi", "Muhamad Bing Kodz Kafa", "Muhamad Jupi Nur Hakim",
+    "Muhamad Verdyansyah", "Muhammad Abdil Khakim", "Muhammad Ashlah Shobirin",
+    "Muhammad Aznar Abdillah", "Muhammad Bagas Adit Kurniawan", "Muhammad Ilham",
+    "Muhammad Noval Maulana", "Muhammad Rendi Saputra", "Nestu Idi Irawan",
+    "Radit Asko Pratama", "Raka Ibnu Safiq Novandi", "Rendi Kuniawan",
+    "Rizqi Mubarok", "Safikri Faizal Robbani", "Surya Hilal Maulid",
+    "Tito Susetyo Ika Ramadani", "Wahyu Hidayatuloh", "Yusuf Prayoga"
+  ];
+
+  let records = [];
+
+  function setStatus(text, type) {
+    const el = document.getElementById("syncStatus");
+    el.textContent = text;
+    el.className = "sync-badge " + (type || "");
+  }
+
+  function getTodayStr() {
+    const d = new Date();
+    const offset = d.getTimezoneOffset() * 60000;
+    return new Date(d - offset).toISOString().split("T")[0];
+  }
+
+  function setToday() {
+    document.getElementById("datePicker").value = getTodayStr();
+    renderDaily();
+  }
+
+  function changeDate(days) {
+    const picker = document.getElementById("datePicker");
+    const d = new Date(picker.value || getTodayStr());
+    d.setDate(d.getDate() + days);
+    picker.value = d.toISOString().split("T")[0];
+    renderDaily();
+  }
+
+  function renderDaily() {
+    const date = document.getElementById("datePicker").value || getTodayStr();
+    document.getElementById("selectedDateLabel").textContent = date;
+
+    const dayRecords = records
+      .filter(r => r.date === date)
+      .sort((a, b) => a.no.localeCompare(b.no));
+
+    const select = document.getElementById("studentSelect");
+    select.innerHTML = `<option value="">-- Pilih Siswa (${STUDENTS.length} anak) --</option>`;
+    STUDENTS.forEach((name, idx) => {
+      const no = String(idx + 1).padStart(2, "0");
+      const exist = dayRecords.find(r => r.no === no);
+      const opt = document.createElement("option");
+      opt.value = no;
+      opt.textContent = exist ? `${no}. ${name} [Sudah dicatat: ${exist.status}]` : `${no}. ${name}`;
+      opt.disabled = !!exist;
+      select.appendChild(opt);
+    });
+
+    const sCount = dayRecords.filter(r => r.status === "Sakit").length;
+    const iCount = dayRecords.filter(r => r.status === "Izin").length;
+    const aCount = dayRecords.filter(r => r.status === "Alfa").length;
+    const hadir = STUDENTS.length - dayRecords.length;
+
+    document.getElementById("dailySummary").innerHTML = `
+      <span>Hadir: <strong>${hadir}/36</strong></span>
+      <span>Sakit: <strong>${sCount}</strong> | Izin: <strong>${iCount}</strong> | Alfa: <strong>${aCount}</strong></span>
+    `;
+
+    const listEl = document.getElementById("dailyList");
+    if (dayRecords.length === 0) {
+      listEl.innerHTML = `<p style="color:#64748b; text-align:center; padding:14px 0;">Semua siswa hadir (nihil tidak berangkat).</p>`;
+      return;
     }
-    .sync-badge.loading { background: #fef9c3; color: #854d0e; border-color: #fde047; }
-    .sync-badge.error { background: #fee2e2; color: #b91c1c; border-color: #fecaca; }
-    .tabs { display: flex; gap: 8px; margin-bottom: 14px; }
-    .tab-btn {
-      flex: 1; padding: 10px; border: 1px solid var(--border); background: var(--card);
-      border-radius: 8px; cursor: pointer; font-weight: 600; font-size: 14px; color: var(--muted);
+
+    listEl.innerHTML = dayRecords.map(r => `
+      <div class="absent-item">
+        <div>
+          <span class="badge badge-${r.status}">${r.status}</span>
+          <strong>${r.no}. ${r.name}</strong>
+          ${r.note ? `<div style="font-size:12px; color:#64748b; margin-top:2px;">Catatan: ${r.note}</div>` : ""}
+        </div>
+        <button class="btn-del" onclick="deleteRecord('${r.id}')">Hapus</button>
+      </div>
+    `).join("");
+  }
+
+  function renderRecap() {
+    const tbody = document.getElementById("recapBody");
+    tbody.innerHTML = STUDENTS.map((name, idx) => {
+      const no = String(idx + 1).padStart(2, "0");
+      const userRecs = records.filter(r => r.no === no);
+      const s = userRecs.filter(r => r.status === "Sakit").length;
+      const i = userRecs.filter(r => r.status === "Izin").length;
+      const a = userRecs.filter(r => r.status === "Alfa").length;
+      return `<tr><td class="num">${no}</td><td>${name}</td><td class="num">${s}</td><td class="num">${i}</td><td class="num">${a}</td><td class="num"><strong>${s + i + a}</strong></td></tr>`;
+    }).join("");
+  }
+
+  async function loadFromSheet() {
+    setStatus("Menyinkronkan...", "loading");
+    try {
+      const res = await fetch(SCRIPT_URL, { redirect: "follow" });
+      const json = await res.json();
+      if (json.status === "ok") {
+        records = json.data || [];
+        setStatus("Tersinkron (Google Sheets)", "");
+        renderDaily();
+        renderRecap();
+      } else {
+        setStatus("Cek izin Apps Script", "error");
+      }
+    } catch (err) {
+      setStatus("Offline / Gagal Sinkron", "error");
     }
-    .tab-btn.active { background: var(--primary); color: #fff; border-color: var(--primary); }
-    .card {
-      background: var(--card); border: 1px solid var(--border);
-      border-radius: 10px; padding: 16px; margin-bottom: 14px;
+  }
+
+  async function addRecord() {
+    const date = document.getElementById("datePicker").value;
+    const no = document.getElementById("studentSelect").value;
+    const status = document.getElementById("statusSelect").value;
+    const note = document.getElementById("noteInput").value.trim();
+
+    if (!no) return alert("Pilih nama siswa terlebih dahulu.");
+    if (records.some(r => r.date === date && r.no === no)) {
+      return alert("Siswa tersebut sudah tercatat pada tanggal ini.");
     }
-    .card-title { margin: 0 0 12px; font-size: 15px; font-weight: 600; }
-    .date-nav { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-    .date-nav input[type="date"] {
-      flex: 1; min-width: 150px; height: 40px; padding: 0 10px;
-      border: 1px solid var(--border); border-radius: 8px; font-size: 14px;
+
+    const name = STUDENTS[parseInt(no, 10) - 1];
+    const newRec = { id: Date.now().toString(), date, no, name, status, note };
+
+    const btn = document.getElementById("saveBtn");
+    btn.disabled = true;
+    btn.textContent = "Menyimpan...";
+    setStatus("Menyimpan...", "loading");
+
+    try {
+      await fetch(SCRIPT_URL, {
+        method: "POST",
+        redirect: "follow",
+        body: JSON.stringify({ action: "add", record: newRec })
+      });
+      records.push(newRec);
+      document.getElementById("noteInput").value = "";
+      setStatus("Tersinkron (Google Sheets)", "");
+      renderDaily();
+      renderRecap();
+    } catch (err) {
+      alert("Gagal menyimpan. Pastikan Apps Script sudah diatur ke 'Anyone' (Siapa saja).");
+      setStatus("Gagal menyimpan", "error");
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "+ Simpan ke Daftar Tidak Berangkat";
     }
-    .btn {
-      height: 40px; padding: 0 14px; border: 1px solid var(--border);
-      background: #fff; border-radius: 8px; cursor: pointer; font-size: 14px; font-weight: 500;
+  }
+
+  async function deleteRecord(id) {
+    if (!confirm("Hapus siswa ini dari daftar tidak berangkat (ubah menjadi hadir)?")) return;
+    setStatus("Menghapus...", "loading");
+    try {
+      await fetch(SCRIPT_URL, {
+        method: "POST",
+        redirect: "follow",
+        body: JSON.stringify({ action: "delete", id })
+      });
+      records = records.filter(r => r.id !== id);
+      setStatus("Tersinkron (Google Sheets)", "");
+      renderDaily();
+      renderRecap();
+    } catch (err) {
+      alert("Gagal menghapus data.");
+      setStatus("Gagal sinkron", "error");
     }
-    .btn-primary { background: var(--primary); color: #fff; border-color: var(--primary); width: 100%; font-weight: 600; }
-    .btn-primary:disabled { opacity: 0.6; }
-    .btn-wa { background: #16a34a; color:
+  }
+
+  function copyWhatsApp() {
+    const date = document.getElementById("datePicker").value;
+    const dayRecords = records.filter(r => r.date === date).sort((a, b) => a.no.localeCompare(b.no));
+    const hadir = STUDENTS.length - dayRecords.length;
+    let text = `*LAPORAN ABSENSI KELAS XI TSM 5*\nSMK Al Huda Bumiayu\nTanggal: ${date}\nHadir: ${hadir} / 36 Siswa\n\n*Tidak Berangkat (${dayRecords.length}):*\n`;
+    if (dayRecords.length === 0) text += "- Nihil (Hadir Semua)";
+    else dayRecords.forEach(r => { text += `${r.no}. ${r.name} (${r.status})${r.note ? " - " + r.note : ""}\n`; });
+    navigator.clipboard.writeText(text).then(() => alert("Laporan WhatsApp berhasil disalin!"));
+  }
+
+  function exportCSV() {
+    let csv = "No Absen,Nama Siswa,Sakit,Izin,Alfa,Total Tidak Hadir\n";
+    STUDENTS.forEach((name, idx) => {
+      const no = String(idx + 1).padStart(2, "0");
+      const userRecs = records.filter(r => r.no === no);
+      const s = userRecs.filter(r => r.status === "Sakit").length;
+      const i = userRecs.filter(r => r.status === "Izin").length;
+      const a = userRecs.filter(r => r.status === "Alfa").length;
+      csv += `${no},"${name}",${s},${i},${a},${s + i + a}\n`;
+    });
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `Rekap_Absensi_XITSM5_${getTodayStr()}.csv`;
+    a.click();
+  }
+
+  function switchTab(tab, btn) {
+    document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    document.getElementById("tab-harian").classList.toggle("hidden", tab !== "harian");
+    document.getElementById("tab-rekap").classList.toggle("hidden", tab !== "rekap");
+    if (tab === "rekap") renderRecap();
+  }
+
+  setToday();
+  renderRecap();
+  loadFromSheet();
+</script>
+</body>
+</html>
