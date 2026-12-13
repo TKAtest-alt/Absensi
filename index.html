@@ -394,10 +394,12 @@
     const dayRecords = records.filter(r => r.date === date).sort((a, b) => a.no.localeCompare(b.no));
     const hadir = STUDENTS.length - dayRecords.length;
     let text = `*LAPORAN ABSENSI KELAS XI TSM 5*\nSMK Al Huda Bumiayu\nTanggal: ${date}\nHadir: ${hadir} / 36 Siswa\n\n*Tidak Berangkat (${dayRecords.length}):*\n`;
-    if (dayRecords.length === 0) text += "- Nihil (Hadir Semua)";
+    if (dayRecords.length === 0) text += "- Nihil (Hadir Semua)\n";
     else dayRecords.forEach(r => { text += `${r.no}. ${r.name} (${r.status})${r.note ? " - " + r.note : ""}\n`; });
+    text += `\nLihat selengkapnya rekap absensi:\nhttps://tkatest-alt.github.io/Rekap-Absensi/`;
     navigator.clipboard.writeText(text).then(() => alert("Laporan WhatsApp berhasil disalin!"));
   }
+
 
   function exportCSV() {
     let csv = "No Absen,Nama Siswa,Sakit,Izin,Alfa,Total Tidak Hadir\n";
