@@ -66,6 +66,7 @@
       display: flex; justify-content: space-between; align-items: center;
       padding: 10px 0; border-bottom: 1px solid var(--border); gap: 8px;
     }
+    .absent-item:last-child { border-bottom: none; }
     .badge { display: inline-block; padding: 2px 8px; border-radius: 6px; font-size: 12px; font-weight: 600; margin-right: 6px; }
     .badge-Sakit { background: var(--sakit-bg); color: var(--sakit-text); }
     .badge-Izin { background: var(--izin-bg); color: var(--izin-text); }
@@ -76,6 +77,7 @@
     th { background: #f8fafc; font-weight: 600; }
     .num { text-align: center; width: 45px; }
     .hidden { display: none; }
+    .history-date { font-size: 13px; color: var(--muted); font-weight: 500; }
   </style>
 </head>
 <body>
@@ -93,6 +95,7 @@
     <button class="tab-btn" onclick="switchTab('rekap', this)">Rekap Semester 2</button>
   </div>
 
+  <!-- TAB INPUT HARIAN -->
   <div id="tab-harian">
     <div class="card">
       <div class="date-nav">
@@ -134,6 +137,7 @@
     </div>
   </div>
 
+  <!-- TAB REKAP SEMESTER 2 -->
   <div id="tab-rekap" class="hidden">
     <div class="card">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
@@ -148,6 +152,12 @@
           <tbody id="recapBody"></tbody>
         </table>
       </div>
+    </div>
+
+    <!-- KARTU BARU: RIWAYAT KETIDAKHADIRAN -->
+    <div class="card">
+      <h2 class="card-title">Riwayat Siswa Tidak Berangkat (<span id="totalAbsentCount">0</span>)</h2>
+      <div id="historyList"></div>
     </div>
   </div>
 </div>
@@ -170,12 +180,27 @@
     "Tito Susetyo Ika Ramadani", "Wahyu Hidayatuloh", "Yusuf Prayoga"
   ];
 
+  const BULAN_ID = [
+    "Januari", "Februari", "Maret", "April", "Mei", "Juni",
+    "Juli", "Agustus", "September", "Oktober", "November", "Desember"
+  ];
+
   let records = [];
 
   function setStatus(text, type) {
     const el = document.getElementById("syncStatus");
     el.textContent = text;
     el.className = "sync-badge " + (type || "");
+  }
+
+  function formatTanggalIndo(dateStr) {
+    if (!dateStr) return "-";
+    const parts = dateStr.split("-");
+    if (parts.length !== 3) return dateStr;
+    const tahun = parts[0];
+    const bulan = BULAN_ID[parseInt(parts[1], 10) - 1] || parts[1];
+    const tanggal = parseInt(parts[2], 10);
+    return `${tanggal} ${bulan} ${tahun}`;
   }
 
   function getTodayStr() {
@@ -246,6 +271,7 @@
   }
 
   function renderRecap() {
+    // 1. Render Tabel Rekapitulasi
     const tbody = document.getElementById("recapBody");
     tbody.innerHTML = STUDENTS.map((name, idx) => {
       const no = String(idx + 1).padStart(2, "0");
@@ -255,6 +281,34 @@
       const a = userRecs.filter(r => r.status === "Alfa").length;
       return `<tr><td class="num">${no}</td><td>${name}</td><td class="num">${s}</td><td class="num">${i}</td><td class="num">${a}</td><td class="num"><strong>${s + i + a}</strong></td></tr>`;
     }).join("");
+
+    // 2. Render Riwayat Siswa Tidak Berangkat di bawah tabel
+    const historyEl = document.getElementById("historyList");
+    document.getElementById("totalAbsentCount").textContent = records.length;
+
+    if (records.length === 0) {
+      historyEl.innerHTML = `<p style="color:#64748b; text-align:center; padding:14px 0; margin:0;">Belum ada catatan siswa tidak berangkat.</p>`;
+      return;
+    }
+
+    // Urutkan dari tanggal terbaru, lalu nomor absen
+    const sortedRecords = [...records].sort((a, b) => {
+      if (b.date !== a.date) return b.date.localeCompare(a.date);
+      return a.no.localeCompare(b.no);
+    });
+
+    historyEl.innerHTML = sortedRecords.map(r => `
+      <div class="absent-item">
+        <div>
+          <div>
+            <span class="history-date">${formatTanggalIndo(r.date)}</span> - 
+            <strong>${r.name}</strong> - 
+            <span class="badge badge-${r.status}">${r.status}</span>
+          </div>
+          ${r.note ? `<div style="font-size:12px; color:#64748b; margin-top:3px;">Catatan: ${r.note}</div>` : ""}
+        </div>
+      </div>
+    `).join("");
   }
 
   async function loadFromSheet() {
