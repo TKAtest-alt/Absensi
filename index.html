@@ -1023,7 +1023,7 @@
         <!-- Bento Summary Metrics -->
         <section class="bento-stats" id="dailyBentoStats">
           <div class="stat-box hadir">
-            <div class="stat-num" id="statHadir">36</div>
+            <div class="stat-num" id="statHadir">35</div>
             <div class="stat-label">Hadir</div>
           </div>
           <div class="stat-box sakit">
@@ -1047,7 +1047,7 @@
           </div>
 
           <div class="field-group">
-            <label class="field-label" for="studentSelect">Nama Siswa (Absen 01 – 36)</label>
+            <label class="field-label" for="studentSelect">Nama Siswa (Absen 01 – 35)</label>
             <select id="studentSelect" class="modern-select"></select>
           </div>
 
@@ -1232,7 +1232,7 @@
       .sort((a, b) => a.no.localeCompare(b.no));
 
     const select = document.getElementById("studentSelect");
-    select.innerHTML = `<option value="">-- Pilih Nama Siswa (36 Siswa) --</option>`;
+    select.innerHTML = `<option value="">-- Pilih Nama Siswa (35 Siswa) --</option>`;
     STUDENTS.forEach((name, idx) => {
       const no = String(idx + 1).padStart(2, "0");
       const exist = dayRecords.find(r => r.no === no);
@@ -1259,7 +1259,7 @@
         <div class="empty-state">
           <div class="empty-state-icon">🎉</div>
           <div class="empty-state-title">Nihil Tidak Berangkat</div>
-          <div class="empty-state-sub">Seluruh 36 siswa hadir pada tanggal ini.</div>
+          <div class="empty-state-sub">Seluruh 35 siswa hadir pada tanggal ini.</div>
         </div>
       `;
       return;
